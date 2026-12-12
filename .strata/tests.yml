@@ -1,0 +1,45 @@
+# .strata/tests.yml do distributed-wagering-processor (raiz da branch). Feito lendo o repositório.
+#
+# unit         test/unit: domínio e aplicação puros (sem banco, sem fila, sem rede). Roda sem env.
+# integration  test/integration/database: só precisa do PostgreSQL (o resto não, ver abaixo).
+#
+# AINDA FORA: test/integration/api, messaging, docs e test/concurrency. Todos sobem a aplicação (startTestApp),
+# que confere o PostgreSQL E o SQS (LocalStack: filas FIFO criadas por docker/localstack/init-sqs.sh).
+# O Strata ainda não tem ambiente de SQS, então esses testes ficam sem parte e não rodam (nenhum roda errado).
+# Quando existir um ambiente de SQS: acrescente-o em "environments", em "env" (AWS_ENDPOINT_URL, AWS_ACCESS_KEY_ID,
+# AWS_SECRET_ACCESS_KEY, AWS_REGION) e amplie o match da integração para "test/integration/**" e "test/concurrency/**".
+#
+# Variáveis: os testes leem TEST_DATABASE_URL (padrão postgres://wagering:wagering@localhost:5433/wagering_test).
+# O ambiente "db" cria o usuário e o banco pelas variáveis oficiais da imagem do PostgreSQL.
+version: 1
+environments:
+  db:
+    kind: postgresql
+    size: S
+    env:
+      - "POSTGRES_USER=wagering"
+      - "POSTGRES_PASSWORD=wagering"
+      - "POSTGRES_DB=wagering_test"
+projects:
+  processor:
+    kind: bun
+    path: /
+    framework: bun-test
+    packageManager: bun
+    # só o código da aplicação conta na cobertura (os frontends de demonstração e os testes ficam de fora)
+    coverage:
+      include: ["src/**"]
+      exclude: ["src/main.ts", "src/bootstrap.ts", "**/*.module.ts"]
+    unit:
+      match:
+        paths: ["test/unit/**"]
+      size: M
+      timeout: 300
+    integration:
+      match:
+        paths: ["test/integration/database/**"]
+      size: M
+      timeout: 900
+      environments: [db]
+      env:
+        - "TEST_DATABASE_URL=postgres://wagering:wagering@${this.db}:5432/wagering_test"
